@@ -1,0 +1,36 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "categories": [
+      "BUSINESS",
+      "PRODUCTIVITY"
+    ],
+    "info": {
+      "en-US": {
+        "title": "ShipBots CS",
+        "subtitle": "Client service for ShipBots",
+        "description": "ShipBots CS is the companion app for the ShipBots customer service and onboarding team. It brings the client information the team relies on every day to your phone.\n\n• Clients — search every client by name, legal entity, contact, email or phone, and filter by warehouse, agent or platform.\n• Client details — contacts, warehouse and platform, onboarding status, account info, receiving and packing requirements, documents and sticky notes, with quick edits on the go.\n• Claims — see each client's shipping claims, update status and claim numbers, and file new claims with photos taken right from your phone.\n• Delivery timeline — upcoming and recently delivered inventory for new clients, with past-due deliveries highlighted.\n• My Tasks — your onboarding tasks with due dates, filters and one-tap completion, plus reminders before they're due.\n\nShipBots CS is for ShipBots team members and requires a ShipBots account.",
+        "keywords": [
+          "shipbots",
+          "fulfillment",
+          "3pl",
+          "warehouse",
+          "onboarding",
+          "claims",
+          "customer service",
+          "logistics"
+        ],
+        "supportUrl": "https://shipbots.com",
+        "privacyPolicyUrl": "https://app-snowy-eight-64.vercel.app/privacy"
+      }
+    },
+    "review": {
+      "firstName": "Andres",
+      "lastName": "Mejia",
+      "email": "andres@shipbots.com",
+      "phone": "+1 310 343 2490",
+      "demoRequired": false,
+      "notes": "ShipBots CS is an internal tool for the ShipBots customer service team; normal sign-in uses the company's Google Workspace accounts. We are requesting Unlisted App Distribution.\n\nTo review the app with demo data (all clients, people and claims are fictional; nothing touches live data):\n1. Open the app. On the sign-in screen, tap \"Paste a sign-in code instead\".\n2. Enter the code: SHIPBOTS-DEMO\n3. Tap \"Use code\".\n\nIn demo mode you can browse clients, open a client, view and file claims (including adding photos), see the delivery timeline and complete tasks. Tap \"Sign out\" (top right of the Clients tab) to leave demo mode."
+    }
+  }
+}

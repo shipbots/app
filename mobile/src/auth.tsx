@@ -9,8 +9,9 @@ import * as SecureStore from 'expo-secure-store';
 import * as WebBrowser from 'expo-web-browser';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { clearCache } from '@/api/cache';
 import { setAuthToken, setCurrentUser } from '@/api/client';
-import { API_BASE_URL, AUTH_RETURN_URL } from '@/config';
+import { API_BASE_URL, AUTH_RETURN_URL, DEMO_CODE, DEMO_TOKEN } from '@/config';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -83,8 +84,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const commit = useCallback(async (t: string): Promise<Result> => {
-    const clean = t.trim();
+    let clean = t.trim();
     if (!clean) return { ok: false, error: 'Empty sign-in code.' };
+    // Demo code → demo mode (fixtures only). Switching between demo and a real
+    // account drops the on-device cache so the two never mix.
+    if (clean.toUpperCase() === DEMO_CODE) clean = DEMO_TOKEN;
+    const prev = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+    if ((clean === DEMO_TOKEN) !== (prev === DEMO_TOKEN)) await clearCache();
     await SecureStore.setItemAsync(TOKEN_KEY, clean);
     apply(clean);
     setToken(clean);
@@ -108,6 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [commit]);
 
   const signOut = useCallback(async () => {
+    const prev = await SecureStore.getItemAsync(TOKEN_KEY).catch(() => null);
+    if (prev === DEMO_TOKEN) await clearCache();
     await SecureStore.deleteItemAsync(TOKEN_KEY);
     apply(null);
     setToken(null);

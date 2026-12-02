@@ -3,9 +3,9 @@
  * is set) it calls the real API; otherwise it falls back to in-memory fixtures.
  */
 
-import { API_BASE_URL, FORCE_MOCK } from '@/config';
+import { API_BASE_URL, DEMO_TOKEN, FORCE_MOCK } from '@/config';
 import { readCache } from './cache';
-import { MOCK_CLIENTS, MOCK_INDEX, MOCK_TASKS } from './mock';
+import { MOCK_CLIENTS, MOCK_DELIVERIES, MOCK_INDEX, MOCK_RECENTLY_DELIVERED, MOCK_TASKS } from './mock';
 import type { ClientDetail, ClientDoc, ClientIndexEntry, DeliveryEvent, OnboardingInfo, OnboardingStep, StickyNote, Task, TaskBoardInfo } from './types';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -31,13 +31,13 @@ export function setCurrentUser(email: string | null) {
 export function getCurrentUser() {
   return currentUser;
 }
-function useMock() {
-  // Mock ONLY when explicitly forced (dev). Previously this also returned true
-  // whenever authToken was null — but on cold start a screen can fetch before
-  // the token loads, so that returned mock data and cached it (the "few
-  // clients" bug). Without a token a real fetch just 401s → AuthError, which
-  // leaves the existing cache untouched.
-  return FORCE_MOCK;
+/** True in demo mode (signed in with the demo code) or when FORCE_MOCK is on:
+ *  every API call is answered from fixtures and nothing hits the network.
+ *  Never true just because the token hasn't loaded yet — that used to return
+ *  mock data on cold start and cache it (the "few clients" bug); without a
+ *  token a real fetch 401s → AuthError and the cache stays untouched. */
+export function isMockMode() {
+  return FORCE_MOCK || authToken === DEMO_TOKEN;
 }
 
 async function apiGet<T>(path: string): Promise<T> {
@@ -102,7 +102,7 @@ function matchScore(entry: ClientIndexEntry, q: string): number {
 
 /** The full client index (cached on-device by the Clients screen). */
 export async function fetchClientIndex(): Promise<ClientIndexEntry[]> {
-  return useMock() ? MOCK_INDEX : apiGet<ClientIndexEntry[]>('/api/clients/search-index');
+  return isMockMode() ? MOCK_INDEX : apiGet<ClientIndexEntry[]>('/api/clients/search-index');
 }
 
 /** Rank + filter an already-loaded index by a query (runs locally = instant). */
@@ -124,37 +124,37 @@ function normalizeClient(c: Record<string, any>): ClientDetail {
 }
 
 export async function getClient(id: string): Promise<ClientDetail | null> {
-  if (useMock()) return MOCK_CLIENTS.find(c => c.id === id) ?? null;
+  if (isMockMode()) return MOCK_CLIENTS.find(c => c.id === id) ?? null;
   const raw = await apiGet<Record<string, any>>(`/api/client/${id}?surface=customer-service`);
   return normalizeClient(raw);
 }
 
 // ─── Sticky notes ────────────────────────────────────────────────────────────
 export async function getStickyNotes(id: string): Promise<StickyNote[]> {
-  if (useMock()) return [];
+  if (isMockMode()) return [];
   const data = await apiGet<{ notes: StickyNote[] }>(`/api/client/${id}/sticky-notes`);
   return data.notes ?? [];
 }
 export async function addStickyNote(id: string, text: string, color: string): Promise<StickyNote> {
-  if (useMock()) return { id: Math.random().toString(36).slice(2, 10), text, color, createdAt: new Date().toISOString() };
+  if (isMockMode()) return { id: Math.random().toString(36).slice(2, 10), text, color, createdAt: new Date().toISOString() };
   const data = await apiPost<{ note: StickyNote }>(`/api/client/${id}/sticky-notes`, { text, color });
   return data.note;
 }
 export async function saveStickyNotes(id: string, notes: StickyNote[]): Promise<void> {
-  if (useMock()) return;
+  if (isMockMode()) return;
   await apiPut(`/api/client/${id}/sticky-notes`, { notes });
 }
 
 // ─── Dropdown / status options + agents (cached for the session) ─────────────
 let optionsCache: Record<string, string[]> | null = null;
 export async function fetchColumnOptions(): Promise<Record<string, string[]>> {
-  if (useMock()) return {};
+  if (isMockMode()) return {};
   if (!optionsCache) optionsCache = await apiGet<Record<string, string[]>>('/api/client/column-options');
   return optionsCache;
 }
 let agentsCache: string[] | null = null;
 export async function fetchAgents(): Promise<string[]> {
-  if (useMock()) return [];
+  if (isMockMode()) return [];
   if (!agentsCache) {
     const raw = await apiGet<any[]>('/api/client/agents');
     agentsCache = (raw ?? [])
@@ -166,7 +166,7 @@ export async function fetchAgents(): Promise<string[]> {
 
 // ─── Documents ───────────────────────────────────────────────────────────────
 export async function fetchClientDocs(id: string): Promise<ClientDoc[]> {
-  if (useMock()) return [];
+  if (isMockMode()) return [];
   const [files, links] = await Promise.all([
     apiGet<any[]>(`/api/client/${id}/section-files/all`).catch(() => []),
     apiGet<any[]>(`/api/documents/${id}`).catch(() => []),
@@ -198,7 +198,7 @@ function inventoryReceived(i: any): boolean {
   return RECEIVED_TEXT.test(String(i.inventoryDelivered || '').trim());
 }
 export async function fetchDeliveries(): Promise<DeliveryEvent[]> {
-  if (useMock()) return [];
+  if (isMockMode()) return MOCK_DELIVERIES;
   // Note: the endpoint returns { items, alerts }, not a bare array.
   const data = await apiGet<{ items: any[] }>('/api/onboarding-items');
   return (data.items ?? [])
@@ -229,7 +229,7 @@ export async function fetchDeliveries(): Promise<DeliveryEvent[]> {
  *  "Recently delivered" view can show the last N. Excludes the "never arrived"
  *  group and anything without a real delivered date. */
 export async function fetchRecentlyDelivered(): Promise<DeliveryEvent[]> {
-  if (useMock()) return [];
+  if (isMockMode()) return MOCK_RECENTLY_DELIVERED;
   const data = await apiGet<{ items: any[] }>('/api/onboarding-items');
   return (data.items ?? [])
     .filter(
@@ -272,7 +272,7 @@ export function onboardingProgress(steps: OnboardingStep[]): number {
   return Math.round((done / applicable.length) * 100);
 }
 export async function fetchClientOnboarding(clientBoardItemId: string): Promise<OnboardingInfo | null> {
-  if (useMock()) return null;
+  if (isMockMode()) return null;
   const data = await apiGet<{ items: any[] }>('/api/onboarding-items');
   const item = (data.items ?? []).find(i => String(i.clientBoardItemId ?? '') === String(clientBoardItemId));
   if (!item) return null;
@@ -296,18 +296,18 @@ export async function fetchClientOnboarding(clientBoardItemId: string): Promise<
 /** Save one onboarding-board checklist status. Payment lives on the Clients
  *  board, so route that one column to the client PATCH instead. */
 export async function updateOnboardingField(onboardingItemId: string, columnId: string, value: string): Promise<void> {
-  if (useMock()) return;
+  if (isMockMode()) return;
   await apiPatch(`/api/onboarding/${onboardingItemId}`, { columnId, value });
 }
 
 /** Save one client field to Monday (columnId comes from EDITABLE_FIELDS). */
 export async function updateClientField(id: string, columnId: string, value: string, valueType = 'text'): Promise<void> {
-  if (useMock()) return; // no-op in mock mode
+  if (isMockMode()) return; // no-op in mock mode
   await apiPatch(`/api/client/${id}`, { columnId, value, valueType });
 }
 
 export async function getTasks(): Promise<Task[]> {
-  if (useMock()) return MOCK_TASKS;
+  if (isMockMode()) return MOCK_TASKS;
   const raw = await apiGet<any[]>('/api/subitems');
   const me = currentUser;
   return (raw ?? [])
@@ -324,7 +324,7 @@ export async function getTasks(): Promise<Task[]> {
 
 let taskBoardInfoCache: TaskBoardInfo | null = null;
 export async function fetchTaskBoardInfo(): Promise<TaskBoardInfo> {
-  if (useMock()) {
+  if (isMockMode()) {
     return { boardId: null, statusColumnId: null, statusOptions: ['Not Started', 'Working on it', 'Done'], dateColumnId: null, notesColumnId: null };
   }
   if (!taskBoardInfoCache) taskBoardInfoCache = await apiGet<TaskBoardInfo>('/api/subitems/board-info');
@@ -342,14 +342,14 @@ export interface TaskPatch {
   notesColumnId?: string;
 }
 export async function updateTask(id: string, patch: TaskPatch): Promise<void> {
-  if (useMock()) return;
+  if (isMockMode()) return;
   await apiPatch(`/api/subitems/${id}`, patch);
 }
 
 /** Mark a task complete by setting its status to the board's "done"-like option.
  *  Returns the label applied (so the UI can reflect it), or null in mock mode. */
 export async function completeTask(id: string): Promise<string | null> {
-  if (useMock()) return 'Done';
+  if (isMockMode()) return 'Done';
   const info = await fetchTaskBoardInfo();
   if (!info.boardId || !info.statusColumnId) throw new Error('Task board not configured');
   const done = (info.statusOptions ?? []).find(o => /(done|complete|finished)/i.test(o)) ?? 'Done';
