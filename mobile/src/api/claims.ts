@@ -8,8 +8,8 @@
  *   POST  /api/claims/[id]/files          → { file }   (attach one photo/file)
  */
 
-import { API_BASE_URL, FORCE_MOCK } from '@/config';
-import { AuthError, getAuthToken } from './client';
+import { API_BASE_URL } from '@/config';
+import { AuthError, getAuthToken, isMockMode } from './client';
 import type { Claim, ClaimFields, ClaimFile, ClaimsPayload } from './types';
 
 /** Claim fields in display / form order. `opt` names the option list a picker
@@ -97,7 +97,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 }
 
 export async function fetchClaims(clientId: string): Promise<ClaimsPayload> {
-  if (FORCE_MOCK) return mockPayload();
+  if (isMockMode()) return mockPayload();
   return request<ClaimsPayload>(`/api/claims?clientId=${encodeURIComponent(clientId)}`);
 }
 
@@ -107,7 +107,7 @@ export async function createClaim(input: {
   fields: ClaimFields;
   groupId?: string;
 }): Promise<Claim> {
-  if (FORCE_MOCK) return mockCreate(input);
+  if (isMockMode()) return mockCreate(input);
   const { claim } = await request<{ claim: Claim }>('/api/claims', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -117,7 +117,7 @@ export async function createClaim(input: {
 }
 
 export async function updateClaim(id: string, changes: { fields?: ClaimFields; groupId?: string }): Promise<Claim> {
-  if (FORCE_MOCK) return mockUpdate(id, changes);
+  if (isMockMode()) return mockUpdate(id, changes);
   const { claim } = await request<{ claim: Claim }>(`/api/claims/${encodeURIComponent(id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
@@ -140,7 +140,7 @@ export const MAX_UPLOAD_BYTES = 4.4 * 1024 * 1024; // Vercel's request-body cap
 
 export async function uploadClaimFile(claimId: string, f: LocalFile): Promise<ClaimFile> {
   if (f.size && f.size > MAX_UPLOAD_BYTES) throw new Error(`${f.name} is too large (max 4.4 MB)`);
-  if (FORCE_MOCK) return mockUpload(claimId, f);
+  if (isMockMode()) return mockUpload(claimId, f);
   const form = new FormData();
   if (f.file) form.append('file', f.file, f.name);
   // React Native's FormData takes { uri, name, type } for a file on disk.
@@ -168,7 +168,7 @@ export async function uploadClaimFiles(
   return failed;
 }
 
-// ── Mock data (FORCE_MOCK dev/demo mode only) ─────────────────────────────────
+// ── Mock data (demo mode / FORCE_MOCK only) ─────────────────────────────────
 const MOCK_OPTIONS: ClaimsPayload['options'] = {
   statuses: ['New', 'Canceled', 'Denied', 'Approved', 'Filed with carrier'],
   reasons: [
@@ -179,17 +179,17 @@ const MOCK_OPTIONS: ClaimsPayload['options'] = {
 };
 let mockClaims: Claim[] = [
   {
-    id: '9000001', name: 'Demo - #160269', groupId: 'topics', groupTitle: 'Open', createdAt: '2026-11-19T10:00:00Z',
+    id: '9000001', name: 'Bluebird Botanicals - #160269', groupId: 'topics', groupTitle: 'Open', createdAt: '2026-11-19T10:00:00Z',
     status: 'New', claimNumber: '', resultNotes: '', dateSubmitted: '2026-11-19', orderNumber: '160269',
     trackingNumber: '879811601052', reason: 'Package market as delivered but was not received',
     additionalInfo: 'Carrier: FedEx. Client reports package marked delivered but not received.', dateResolved: '',
-    whoRequested: 'Lydia', value: '1242.00', files: [],
+    whoRequested: 'Alex', value: '1242.00', files: [],
   },
   {
-    id: '9000002', name: 'Demo - #160699', groupId: 'group_mm97w0t3', groupTitle: 'Filed with Carrier', createdAt: '2026-11-16T10:00:00Z',
+    id: '9000002', name: 'Bluebird Botanicals - #160699', groupId: 'group_mm97w0t3', groupTitle: 'Filed with Carrier', createdAt: '2026-11-16T10:00:00Z',
     status: 'Filed with carrier', claimNumber: 'C-266844737', resultNotes: '', dateSubmitted: '2026-11-20', orderNumber: '160699',
     trackingNumber: '384592958392', reason: 'Received Damaged Package', additionalInfo: 'Box crushed on arrival.',
-    dateResolved: '', whoRequested: 'Lydia', value: '254.00', files: [{ assetId: '1', name: 'image.png', isImage: true }],
+    dateResolved: '', whoRequested: 'Alex', value: '254.00', files: [],
   },
 ];
 let mockNext = 9000100;
