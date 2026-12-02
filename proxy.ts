@@ -2,6 +2,12 @@ import { auth } from '@/auth';
 import { NextResponse } from 'next/server';
 import { verifyMobileToken } from '@/lib/mobile-auth';
 
+/** Only same-site paths ("/x", not "//host" or "https://…") may be returned to. */
+function safeReturnPath(value: string | null): string | null {
+  if (!value || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) return null;
+  return value;
+}
+
 export default auth(async (req) => {
   const { pathname } = req.nextUrl;
   const isAuthenticated = !!req.auth;
@@ -46,9 +52,12 @@ export default auth(async (req) => {
     if (pathname.startsWith('/api/')) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    // Page routes: redirect to login
+    // Page routes: redirect to login, remembering where to come back to (e.g.
+    // the mobile app's /mobile-login token handoff).
     if (pathname !== '/login') {
-      return NextResponse.redirect(new URL('/login', req.url));
+      const loginUrl = new URL('/login', req.url);
+      if (pathname !== '/') loginUrl.searchParams.set('callbackUrl', pathname + req.nextUrl.search);
+      return NextResponse.redirect(loginUrl);
     }
     return NextResponse.next();
   }
@@ -59,7 +68,8 @@ export default auth(async (req) => {
 
   // If already logged in, redirect away from login page
   if (pathname === '/login') {
-    return NextResponse.redirect(new URL(homeForRole, req.url));
+    const back = safeReturnPath(req.nextUrl.searchParams.get('callbackUrl'));
+    return NextResponse.redirect(new URL(back ?? homeForRole, req.url));
   }
 
   // Root → role-aware landing page

@@ -3,6 +3,13 @@
 import { signIn } from 'next-auth/react';
 import Image from 'next/image';
 
+/** Where to land after Google sign-in: the page that sent the user here (set by
+ *  proxy.ts as ?callbackUrl=), if it's a same-site path; otherwise /onboarding. */
+function returnPath(): string {
+  const v = new URLSearchParams(window.location.search).get('callbackUrl');
+  return v && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') ? v : '/onboarding';
+}
+
 export default function LoginPage() {
   return (
     <div
@@ -32,7 +39,7 @@ export default function LoginPage() {
         {/* Sign in button */}
         <button
           type="button"
-          onClick={() => signIn('google', { callbackUrl: '/onboarding' })}
+          onClick={() => signIn('google', { callbackUrl: returnPath() })}
           className="w-full flex items-center justify-center gap-3 px-4 py-3 rounded-xl border border-gray-200 hover:border-gray-300 hover:bg-gray-50 transition-colors font-medium text-gray-700 text-sm"
         >
           {/* Google icon */}
