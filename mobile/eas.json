@@ -7,16 +7,22 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     },
     "preview": {
       "distribution": "internal",
       "channel": "preview",
-      "android": { "buildType": "apk" }
+      "android": {
+        "buildType": "apk"
+      }
     },
     "ios-simulator": {
       "channel": "preview",
-      "ios": { "simulator": true }
+      "ios": {
+        "simulator": true
+      }
     },
     "ios-testflight": {
       "channel": "preview",
@@ -26,10 +32,21 @@
     "production": {
       "autoIncrement": true,
       "channel": "preview",
-      "android": { "buildType": "app-bundle" }
+      "android": {
+        "buildType": "app-bundle"
+      }
     }
   },
   "submit": {
-    "production": {}
+    "production": {
+      "ios": {
+        "ascAppId": "6841757080"
+      }
+    },
+    "ios-testflight": {
+      "ios": {
+        "ascAppId": "6841757080"
+      }
+    }
   }
 }
