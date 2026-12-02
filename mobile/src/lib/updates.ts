@@ -5,7 +5,8 @@
  * re-installing the APK. If they ignore it, expo-updates applies the fetched
  * update automatically on the next launch anyway.
  *
- * Publish a new update with:  eas update --branch preview -m "what changed"
+ * Publish a new update with:  npm run ota -- "what changed"
+ * (publishes to every installed runtime — see scripts/publish-ota.mjs)
  * (Native changes — new modules, config — still need a fresh APK build.)
  */
 import * as Updates from 'expo-updates';
